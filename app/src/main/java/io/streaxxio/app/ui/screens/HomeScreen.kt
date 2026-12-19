@@ -17,7 +17,9 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import io.streaxxio.app.data.CatalogItem
 import io.streaxxio.app.data.HybridCatalogBridge
-import io.streaxxio.app.data.HybridCatalogBridge
+import io.streaxxio.app.data.RepoSync
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.withContext
 
 private val CATEGORY_PILLS = listOf("Movies", "TV Series", "Anime", "Cartoons", "Livestreams")
 private val PROVIDERS = listOf(
@@ -40,7 +42,12 @@ fun HomeScreen(
     var catalog by remember { mutableStateOf<List<CatalogItem>>(emptyList()) }
 
     LaunchedEffect(selectedCategory) {
-        catalog = runCatching { HybridCatalogBridge.fetchAllItems(syncReposFirst = false) }.getOrDefault(emptyList())
+        val items: List<CatalogItem> = runCatching {
+            withContext(Dispatchers.IO) {
+                HybridCatalogBridge.fetchAllItems(syncReposFirst = false)
+            }
+        }.getOrElse { RepoSync.cachedItems }
+        catalog = items
     }
 
     Box(Modifier.fillMaxSize().background(Color(0xFF07090E))) {
@@ -75,11 +82,7 @@ fun HomeScreen(
                     horizontalArrangement = Arrangement.SpaceBetween,
                     verticalAlignment = Alignment.CenterVertically
                 ) {
-                    Text(
-                        text = selectedProvider,
-                        color = Color.White,
-                        modifier = Modifier.clickable { showProviders = !showProviders }
-                    )
+                    Text(selectedProvider, color = Color.White, modifier = Modifier.clickable { showProviders = !showProviders })
                     Text("Filter", color = Color.White.copy(0.7f), modifier = Modifier.clickable { showProviders = !showProviders })
                 }
             }
@@ -134,9 +137,7 @@ fun HomeScreen(
                             }.padding(horizontal = 20.dp, vertical = 14.dp),
                             verticalAlignment = Alignment.CenterVertically
                         ) {
-                            if (provider == selectedProvider) {
-                                Text("✓ ", color = Color.White)
-                            }
+                            if (provider == selectedProvider) Text("✓ ", color = Color.White)
                             Text(provider, color = Color.White)
                         }
                     }
