@@ -1,285 +1,147 @@
 package io.streaxxio.app.ui.screens
 
+import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.LazyRow
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.shape.RoundedCornerShape
-import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.Text
+import androidx.compose.material3.*
 import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
-import com.lagradost.cloudstream3.TvType
-import io.streaxxio.app.data.AnimeAudio
 import io.streaxxio.app.data.CatalogItem
-import io.streaxxio.app.data.MediaDownloader
-import io.streaxxio.app.data.Prefs
-import io.streaxxio.app.data.ProgressRow
-import io.streaxxio.app.data.RepoSync
-import io.streaxxio.app.data.Store
-import io.streaxxio.app.domain.ProviderCalls
-import io.streaxxio.app.repos.RepoStore
-import io.streaxxio.app.ui.EmptyState
-import io.streaxxio.app.ui.FilterChip
-import io.streaxxio.app.ui.NavBus
-import io.streaxxio.app.ui.PosterCard
-import io.streaxxio.app.ui.SectionHeader
-import io.streaxxio.app.ui.components.AmbientCornerSearchButton
-import io.streaxxio.app.ui.components.DynamicSearchIsland
-import io.streaxxio.app.ui.theme.GlassSurface
-import io.streaxxio.app.ui.theme.LocalGlass
-import kotlinx.coroutines.delay
-import kotlinx.coroutines.launch
+import io.streaxxio.app.data.HybridCatalogBridge
+import io.streaxxio.app.data.HybridCatalogBridge
 
-private val TYPE_FILTERS = listOf(
-    "All" to emptySet<TvType>(),
-    "Movies" to setOf(TvType.Movie),
-    "TV" to setOf(TvType.TvSeries),
-    "Anime" to setOf(TvType.Anime, TvType.AnimeMovie, TvType.OVA),
+private val CATEGORY_PILLS = listOf("Movies", "TV Series", "Anime", "Cartoons", "Livestreams")
+private val PROVIDERS = listOf(
+    "None", "Random", "🇬🇧 Anikage", "🇬🇧 AniKoto", "🇬🇧 AniKoto Anime", "🇬🇧 AniStream",
+    "🇬🇧 Goojara", "🇬🇧 JustPlay", "🇬🇧 Movy", "🇬🇧 NetNaija", "🇬🇧 ShowBox",
+    "🇬🇧 SmartTube", "🇬🇧 StreamPlay", "🇬🇧 StreamPlay-Anime", "🇬🇧 Netflix",
+    "🇬🇧 Prime Video", "🇬🇧 Disney+ Hotstar"
 )
 
 @Composable
 fun HomeScreen(
     onOpenDetail: (apiName: String, url: String) -> Unit,
     onOpenPlayer: () -> Unit,
+    onOpenSettings: () -> Unit,
 ) {
-    val scope = rememberCoroutineScope()
-    val glass = LocalGlass.current
-    val context = LocalContext.current
-
-    var selectedType by remember { mutableIntStateOf(0) }
-    var rows by remember { mutableStateOf<List<ProviderCalls.HomeRow>>(emptyList()) }
+    var query by remember { mutableStateOf("") }
+    var selectedCategory by remember { mutableStateOf("Movies") }
+    var selectedProvider by remember { mutableStateOf("NetNaija") }
+    var showProviders by remember { mutableStateOf(false) }
     var catalog by remember { mutableStateOf<List<CatalogItem>>(emptyList()) }
-    var loading by remember { mutableStateOf(true) }
-    var error by remember { mutableStateOf<String?>(null) }
-    var continueItems by remember { mutableStateOf(emptyList<ProgressRow>()) }
-    val syncing by RepoStore.syncing.collectAsState()
-    val syncMessage by RepoStore.syncMessage.collectAsState()
-    val audio by Prefs.animeAudio(context).collectAsState(initial = AnimeAudio.DUBBED)
 
-    var searchExpanded by remember { mutableStateOf(false) }
-    var searchQuery by remember { mutableStateOf("") }
-    var selectedPlugin by remember { mutableStateOf<String?>(null) }
-
-    val pluginNames = remember(catalog) { catalog.map { it.apiName }.distinct().sorted() }
-    val islandResults = remember(catalog, searchQuery, selectedPlugin) {
-        catalog.filter { item ->
-            val matchesPlugin = selectedPlugin == null || item.apiName == selectedPlugin
-            val matchesQuery = searchQuery.isBlank() || item.title.contains(searchQuery, ignoreCase = true)
-            matchesPlugin && matchesQuery
-        }.take(20)
+    LaunchedEffect(selectedCategory) {
+        catalog = runCatching { HybridCatalogBridge.fetchAllItems(syncReposFirst = false) }.getOrDefault(emptyList())
     }
 
-    suspend fun refresh() {
-        loading = true
-        error = null
-        val types = TYPE_FILTERS[selectedType].second
-        val result = runCatching { ProviderCalls.homeRows(types, audio) }
-        result.fold(
-            onSuccess = { rows = it },
-            onFailure = { error = it.message ?: "Failed to load home" },
-        )
-        catalog = runCatching { RepoSync.syncAllEnabledRepos() }.getOrDefault(emptyList())
-        continueItems = runCatching { Store.recentProgress(12) }.getOrDefault(emptyList())
-        loading = false
-    }
-
-    LaunchedEffect(selectedType, audio) { refresh() }
-    LaunchedEffect(Unit) {
-        while (syncing) delay(500)
-        if (rows.isEmpty()) refresh()
-    }
-
-    Box(Modifier.fillMaxSize()) {
+    Box(Modifier.fillMaxSize().background(Color(0xFF07090E))) {
         LazyColumn(
             modifier = Modifier.fillMaxSize(),
             contentPadding = PaddingValues(bottom = 96.dp),
         ) {
             item {
-                Column(
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .padding(start = 16.dp, end = 16.dp, top = 16.dp, bottom = 4.dp)
+                Row(
+                    modifier = Modifier.fillMaxWidth().padding(16.dp),
+                    verticalAlignment = Alignment.CenterVertically
                 ) {
-                    Text("STREAXXIO", style = MaterialTheme.typography.headlineMedium, color = glass.highText)
-                    Text(
-                        when {
-                            syncing -> syncMessage ?: "Syncing repositories…"
-                            else -> "CloudStream sources · ${audio.label.lowercase()} anime"
-                        },
-                        style = MaterialTheme.typography.labelSmall,
-                        color = glass.midText
-                    )
+                    Column(Modifier.weight(1f)) {
+                        Text("rayT", color = Color.White, style = MaterialTheme.typography.headlineSmall, fontWeight = FontWeight.Bold)
+                        Text("Settings", color = Color.White.copy(0.7f), style = MaterialTheme.typography.bodySmall, modifier = Modifier.clickable { onOpenSettings() })
+                    }
                 }
             }
-
+            item {
+                OutlinedTextField(
+                    value = query,
+                    onValueChange = { query = it },
+                    placeholder = { Text("Search...", color = Color.White.copy(0.5f)) },
+                    singleLine = true,
+                    shape = RoundedCornerShape(28.dp),
+                    modifier = Modifier.fillMaxWidth().padding(horizontal = 16.dp),
+                )
+            }
+            item {
+                Row(
+                    modifier = Modifier.fillMaxWidth().padding(16.dp),
+                    horizontalArrangement = Arrangement.SpaceBetween,
+                    verticalAlignment = Alignment.CenterVertically
+                ) {
+                    Text(
+                        text = selectedProvider,
+                        color = Color.White,
+                        modifier = Modifier.clickable { showProviders = !showProviders }
+                    )
+                    Text("Filter", color = Color.White.copy(0.7f), modifier = Modifier.clickable { showProviders = !showProviders })
+                }
+            }
             item {
                 LazyRow(
                     contentPadding = PaddingValues(horizontal = 16.dp),
                     horizontalArrangement = Arrangement.spacedBy(8.dp)
                 ) {
-                    items(TYPE_FILTERS.size) { i ->
-                        FilterChip(
-                            label = TYPE_FILTERS[i].first,
-                            selected = selectedType == i,
-                            onClick = { selectedType = i }
+                    items(CATEGORY_PILLS) { cat ->
+                        val selected = cat == selectedCategory
+                        Text(
+                            text = cat,
+                            color = Color.White,
+                            fontWeight = if (selected) FontWeight.Bold else FontWeight.Normal,
+                            modifier = Modifier
+                                .clip(RoundedCornerShape(20.dp))
+                                .background(if (selected) Color(0xFFD32F2F) else Color(0xFF22252E))
+                                .clickable { selectedCategory = cat }
+                                .padding(horizontal = 14.dp, vertical = 8.dp)
                         )
                     }
                 }
             }
-
-            if (continueItems.isNotEmpty()) {
-                item { SectionHeader("Continue watching") }
-                item {
-                    LazyRow(
-                        contentPadding = PaddingValues(horizontal = 16.dp),
-                        horizontalArrangement = Arrangement.spacedBy(10.dp)
-                    ) {
-                        items(continueItems, key = { it.key }) { p ->
-                            PosterCard(
-                                title = p.title,
-                                posterUrl = p.posterUrl,
-                                onClick = {
-                                    if (p.kind == "movie") {
-                                        NavBus.play = NavBus.PlayArgs(
-                                            apiName = p.apiName, data = p.data, title = p.title,
-                                            poster = p.posterUrl, pageUrl = p.pageUrl,
-                                            kind = "movie", startMs = p.positionMs,
-                                        )
-                                        onOpenPlayer()
-                                    } else {
-                                        onOpenDetail(p.apiName, p.pageUrl)
-                                    }
-                                },
-                                modifier = Modifier.width(116.dp)
-                            )
-                        }
-                    }
-                }
+            val filtered = catalog.filter {
+                query.isBlank() || it.title.contains(query, true) || it.kind.contains(query, true)
             }
-
-            when {
-                loading && rows.isEmpty() && catalog.isEmpty() -> item {
-                    EmptyState(if (syncing) (syncMessage ?: "Setting up your sources…") else "Loading home…")
-                }
-
-                error != null && rows.isEmpty() && catalog.isEmpty() -> item {
-                    Column(
-                        Modifier.fillMaxWidth().padding(24.dp),
-                        horizontalAlignment = Alignment.CenterHorizontally
-                    ) {
-                        EmptyState(error ?: "Error")
-                        GlassSurface(shape = RoundedCornerShape(50), animated = false) {
-                            Text(
-                                "Retry",
-                                style = MaterialTheme.typography.labelSmall,
-                                color = MaterialTheme.colorScheme.primary,
-                                modifier = Modifier
-                                    .clickable { scope.launch { refresh() } }
-                                    .padding(horizontal = 18.dp, vertical = 9.dp)
-                            )
-                        }
-                    }
-                }
-
-                rows.isEmpty() && catalog.isEmpty() && !loading -> item {
-                    EmptyState("No providers yet — open Settings and sync a CloudStream repository.")
-                }
-            }
-
-            items(rows, key = { it.id }) { row ->
-                SectionHeader(row.title)
-                LazyRow(
-                    contentPadding = PaddingValues(horizontal = 16.dp),
-                    horizontalArrangement = Arrangement.spacedBy(10.dp)
+            items(filtered, key = { "${it.apiName}|${it.pageUrl}" }) { item ->
+                Row(
+                    modifier = Modifier.fillMaxWidth().clickable { onOpenDetail(item.apiName, item.pageUrl) }.padding(16.dp, 10.dp),
+                    verticalAlignment = Alignment.CenterVertically
                 ) {
-                    items(row.items, key = { "${it.name}|${it.url}" }) { item ->
-                        PosterCard(
-                            title = item.name ?: "",
-                            posterUrl = item.posterUrl,
-                            badge = item.type?.name?.takeIf { it != "Others" },
-                            onClick = { onOpenDetail(item.apiName ?: "", item.url) },
-                            modifier = Modifier.width(116.dp)
-                        )
+                    Column(Modifier.weight(1f)) {
+                        Text(item.title, color = Color.White, fontWeight = FontWeight.SemiBold)
+                        Text("${item.apiName} • ${item.kind}", color = Color.White.copy(0.65f), style = MaterialTheme.typography.bodySmall)
                     }
                 }
             }
-
-            if (catalog.isNotEmpty() && rows.isEmpty()) {
-                item { SectionHeader("Catalog") }
-                item {
-                    LazyRow(
-                        contentPadding = PaddingValues(horizontal = 16.dp),
-                        horizontalArrangement = Arrangement.spacedBy(10.dp)
-                    ) {
-                        items(catalog, key = { "${it.apiName}|${it.pageUrl}" }) { item ->
-                            PosterCard(
-                                title = item.title,
-                                posterUrl = item.posterUrl,
-                                badge = item.apiName,
-                                onClick = { onOpenDetail(item.apiName, item.pageUrl) },
-                                modifier = Modifier.width(116.dp)
-                            )
-                        }
-                    }
-                }
-            }
-
-            item { Spacer(Modifier.height(8.dp)) }
         }
 
-        DynamicSearchIsland(
-            expanded = searchExpanded,
-            query = searchQuery,
-            onQueryChange = { searchQuery = it },
-            pluginNames = pluginNames,
-            selectedPlugin = selectedPlugin,
-            onSelectPlugin = { selectedPlugin = it },
-            results = islandResults,
-            onStream = { item ->
-                searchExpanded = false
-                if (item.streamUrl.isNotBlank()) {
-                    NavBus.play = NavBus.PlayArgs(
-                        apiName = item.apiName,
-                        data = item.streamUrl,
-                        title = item.title,
-                        poster = item.posterUrl,
-                        pageUrl = item.pageUrl,
-                        kind = item.kind,
-                        headers = item.headers,
-                    )
-                    onOpenPlayer()
-                } else {
-                    onOpenDetail(item.apiName, item.pageUrl)
+        if (showProviders) {
+            Surface(
+                modifier = Modifier.fillMaxWidth().fillMaxHeight(0.75f).align(Alignment.BottomCenter),
+                color = Color(0xFF0B0D12),
+                shape = RoundedCornerShape(topStart = 20.dp, topEnd = 20.dp),
+            ) {
+                LazyColumn(contentPadding = PaddingValues(bottom = 80.dp)) {
+                    items(PROVIDERS) { provider ->
+                        Row(
+                            modifier = Modifier.fillMaxWidth().clickable {
+                                selectedProvider = provider
+                                showProviders = false
+                            }.padding(horizontal = 20.dp, vertical = 14.dp),
+                            verticalAlignment = Alignment.CenterVertically
+                        ) {
+                            if (provider == selectedProvider) {
+                                Text("✓ ", color = Color.White)
+                            }
+                            Text(provider, color = Color.White)
+                        }
+                    }
                 }
-            },
-            onDownload = { item ->
-                if (item.streamUrl.isNotBlank()) {
-                    MediaDownloader.enqueueAndStart(
-                        context = context,
-                        title = item.title,
-                        streamUrl = item.streamUrl,
-                        headers = item.headers,
-                    )
-                }
-            },
-            onClose = { searchExpanded = false },
-            modifier = Modifier
-                .align(Alignment.TopCenter)
-                .padding(top = 6.dp),
-        )
-
-        if (!searchExpanded) {
-            AmbientCornerSearchButton(
-                onClick = { searchExpanded = true },
-                modifier = Modifier
-                    .align(Alignment.BottomEnd)
-                    .padding(end = 18.dp, bottom = 92.dp),
-            )
+            }
         }
     }
 }

@@ -1,0 +1,984 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="theme-color" content="#07070b">
+<title>streaxxio - Stream, Discover &amp; Offline</title>
+<link rel="icon" type="image/png" href="./assets/icon-512.png">
+<link rel="apple-touch-icon" href="./assets/icon-512.png">
+<script src="https://cdn.tailwindcss.com/3.4.5"></script>
+<script src="https://cdn.jsdelivr.net/npm/hls.js@1.5.17/dist/hls.min.js" defer></script>
+<script src="./streaxxio-core.js" defer></script>
+<style>
+  html,body{background:#07070b;color:#f5f5f7;-webkit-tap-highlight-color:transparent}
+  body{min-height:100vh}
+  .no-scrollbar::-webkit-scrollbar{display:none}
+  .no-scrollbar{-ms-overflow-style:none;scrollbar-width:none}
+  .card{transition:transform .18s ease,box-shadow .18s ease}
+  .card:hover{transform:translateY(-4px) scale(1.025)}
+  .card:focus-visible{outline:none;box-shadow:0 0 0 3px #38bdf8}
+  input[type=range]{-webkit-appearance:none;appearance:none;height:4px;border-radius:9999px;background:#3f3f46;outline:none}
+  input[type=range]::-webkit-slider-thumb{-webkit-appearance:none;height:14px;width:14px;border-radius:9999px;background:#38bdf8;cursor:pointer;box-shadow:0 0 10px rgba(56,189,248,.6)}
+  input[type=range]::-moz-range-thumb{height:14px;width:14px;border:0;border-radius:9999px;background:#38bdf8;cursor:pointer}
+  .poster{aspect-ratio:2/3;object-fit:cover;background:linear-gradient(160deg,#1f2937,#111827)}
+  .pill{font-size:10px;letter-spacing:.12em;text-transform:uppercase}
+  .fade-in{animation:fi .2s ease both}
+  @keyframes fi{from{opacity:0;transform:translateY(8px)}to{opacity:1;transform:none}}
+  button:focus-visible,a:focus-visible,input:focus-visible,select:focus-visible{outline:none;box-shadow:0 0 0 3px #38bdf8}
+  .safe-bottom{padding-bottom:env(safe-area-inset-bottom)}
+  .hero-transition{transition:opacity .35s ease,transform .35s ease}
+  .player-ratio{width:100%;height:100%;object-fit:contain}
+  #trailersScreen{background:#050507}
+  #trailersViewport{height:calc(100dvh - 126px);min-height:420px}
+  .trailer-card{height:100%;min-height:420px;scroll-snap-align:start;position:relative;overflow:hidden;border-radius:24px}
+  .hold-fill{position:absolute;left:0;top:0;bottom:0;width:0;background:rgba(56,189,248,.35);border-radius:9999px;pointer-events:none;transition:width .08s linear}
+  #playerLayout.rot90 #videoStage{width:100dvh;height:100vw;position:absolute;left:50%;top:50%;transform-origin:center center;transform:translate(-50%,-50%) rotate(90deg);transition:transform .25s ease}
+  .flag-chip{font-size:14px;line-height:1}
+  .ep-chip{min-width:52px}
+  .check-row{display:flex;gap:10px;align-items:flex-start;padding:12px 14px;border-radius:16px;background:rgba(255,255,255,.04);border:1px solid rgba(255,255,255,.08)}
+  .check-dot{width:22px;height:22px;border-radius:8px;display:grid;place-items:center;font-size:12px;font-weight:900;flex:none;margin-top:1px}
+  .meter{height:10px;border-radius:9999px;background:rgba(255,255,255,.08);overflow:hidden}
+  .meter > i{display:block;height:100%;border-radius:9999px;transition:width .25s ease}
+  .risk-low{color:#4ade80}.risk-mid{color:#fbbf24}.risk-high{color:#fb7185}
+  .p-seek-wrap{position:relative;height:20px;display:flex;align-items:center;cursor:pointer}
+  .p-seek-track{position:relative;width:100%;height:4px;border-radius:9999px;background:rgba(255,255,255,.22);overflow:hidden;transition:height .15s ease}
+  .p-seek-wrap:hover .p-seek-track{height:6px}
+  .p-seek-buf{position:absolute;left:0;top:0;bottom:0;background:rgba(255,255,255,.35);width:0%}
+  .p-seek-fill{position:absolute;left:0;top:0;bottom:0;background:linear-gradient(90deg,#38bdf8,#6366f1);width:0%}
+  .p-seek-input{position:absolute;inset:0;width:100%;opacity:0;cursor:pointer;height:20px;margin:0}
+  .glass-btn{background:rgba(255,255,255,.10);backdrop-filter:blur(12px);border:1px solid rgba(255,255,255,.14)}
+  .glass-btn:hover{background:rgba(255,255,255,.18)}
+
+  /* Opening Splash Screen */
+  #splashScreen{position:fixed;inset:0;z-index:100;display:flex;flex-direction:column;align-items:center;justify-content:center;background:radial-gradient(circle at 50% 35%,rgba(56,189,248,.20),rgba(99,102,241,.12) 42%,#07070b 82%);transition:opacity .55s ease,transform .55s ease}
+  #splashScreen.hide{opacity:0;transform:scale(1.04);pointer-events:none}
+  .splash-logo{width:108px;height:108px;border-radius:28px;box-shadow:0 20px 60px rgba(56,189,248,.35),0 0 0 1px rgba(255,255,255,.16);animation:splashPop .7s cubic-bezier(.22,1,.36,1) both}
+  @keyframes splashPop{from{opacity:0;transform:scale(.78) translateY(12px)}to{opacity:1;transform:scale(1) translateY(0)}}
+  .splash-title{font-size:clamp(2.8rem,9vw,4.75rem);font-weight:900;letter-spacing:-.04em;background:linear-gradient(135deg,#ffffff 0%,#7dd3fc 52%,#a855f7 100%);-webkit-background-clip:text;-webkit-text-fill-color:transparent;line-height:1.05;margin-top:22px}
+  .splash-credit{margin-top:14px;font-size:12px;letter-spacing:.28em;text-transform:uppercase;color:rgba(245,245,247,.68)}
+  .splash-credit span{color:#38bdf8;font-weight:700}
+
+  /* Buffer Loading Animation */
+  .buf-ring-wrap{position:relative;width:76px;height:76px;display:grid;place-items:center}
+  .buf-ring{position:absolute;inset:0;border-radius:9999px;border:3px solid transparent;border-top-color:#38bdf8;border-right-color:#6366f1;animation:bufSpin .85s linear infinite}
+  .buf-ring-inner{position:absolute;inset:12px;border-radius:9999px;border:3px solid transparent;border-bottom-color:#a855f7;border-left-color:#38bdf8;animation:bufSpinReverse 1.1s linear infinite}
+  .buf-bars{display:flex;align-items:flex-end;gap:3px;height:20px}
+  .buf-bars i{display:block;width:3.5px;border-radius:9999px;background:linear-gradient(180deg,#38bdf8,#a855f7);animation:bufEq .9s ease-in-out infinite}
+  .buf-bars i:nth-child(1){height:7px;animation-delay:0s}
+  .buf-bars i:nth-child(2){height:18px;animation-delay:.15s}
+  .buf-bars i:nth-child(3){height:12px;animation-delay:.3s}
+  .buf-bars i:nth-child(4){height:20px;animation-delay:.45s}
+  @keyframes bufSpin{to{transform:rotate(360deg)}}
+  @keyframes bufSpinReverse{to{transform:rotate(-360deg)}}
+  @keyframes bufEq{0%,100%{transform:scaleY(.4);opacity:.55}50%{transform:scaleY(1.1);opacity:1}}
+
+  @media(max-width:640px){#playerChrome .control-label{display:none}.hero-poster{width:92px}}
+</style>
+</head>
+<body class="min-h-screen antialiased selection:bg-sky-500/40">
+
+<!-- Opening Splash Screen -->
+<div id="splashScreen" aria-label="Streaxxio loading">
+  <img src="./assets/icon-512.png" alt="Streaxxio icon" class="splash-logo">
+  <div class="splash-title">Streaxxio</div>
+  <div class="splash-credit">made by <span>RayT</span></div>
+  <div class="mt-7 buf-bars" aria-hidden="true"><i></i><i></i><i></i><i></i></div>
+</div>
+
+<header class="sticky top-0 z-30 bg-[#07070b]/90 backdrop-blur border-b border-white/10">
+  <div class="max-w-6xl mx-auto px-4 h-16 flex items-center gap-3">
+    <button id="btnHome" class="w-10 h-10 rounded-xl overflow-hidden shadow-lg shadow-sky-500/20 border border-white/15 shrink-0" aria-label="Streaxxio home">
+      <img src="./assets/icon-512.png" alt="Streaxxio app icon" class="w-full h-full object-cover">
+    </button>
+    <div class="leading-tight min-w-0"><div class="font-bold tracking-tight truncate">streaxxio</div><div class="text-[10px] uppercase tracking-widest text-zinc-500 truncate">stream · discover</div></div>
+    <nav class="ml-3 hidden sm:flex items-center gap-1" aria-label="Main navigation">
+      <button id="navHome" class="px-3 py-2 rounded-xl text-sm bg-white/10">Home</button>
+      <button id="navTrailers" class="px-3 py-2 rounded-xl text-sm text-zinc-400 hover:bg-white/10">Trailers</button>
+      <button id="navDownloads" class="px-3 py-2 rounded-xl text-sm text-zinc-400 hover:bg-white/10">Downloads <span id="dlBadgeDesk" class="text-sky-400 text-xs">0</span></button>
+      <button id="navReadiness" class="px-3 py-2 rounded-xl text-sm text-zinc-400 hover:bg-white/10">APK Check</button>
+    </nav>
+    <div class="ml-auto flex items-center gap-2">
+      <button id="btnSearch" class="w-10 h-10 rounded-xl bg-white/5 hover:bg-white/10 border border-white/10 grid place-items-center" aria-label="Search">⌕</button>
+      <button id="btnPlugins" class="px-3 py-2 rounded-xl bg-white/5 hover:bg-white/10 border border-white/10 text-sm">Providers <span id="plugCount" class="ml-1 text-sky-400">0</span></button>
+      <button id="btnSettings" class="w-10 h-10 rounded-xl bg-white/5 hover:bg-white/10 border border-white/10 grid place-items-center" aria-label="Settings">⚙</button>
+    </div>
+  </div>
+  <div id="searchBar" class="hidden border-t border-white/10">
+    <div class="max-w-6xl mx-auto px-4 py-3 flex gap-2">
+      <input id="searchInput" type="search" placeholder="Search titles, genres…" autocomplete="off" class="flex-1 bg-white/5 border border-white/10 rounded-xl px-4 py-2.5 text-sm">
+      <button id="searchClose" class="px-3 rounded-xl bg-white/5 border border-white/10 text-sm">Close</button>
+    </div>
+  </div>
+  <div class="sm:hidden border-t border-white/10">
+    <div class="max-w-6xl mx-auto px-2 py-1.5 flex gap-1">
+      <button id="mnavHome" class="flex-1 px-2 py-2 rounded-xl text-xs bg-white/10">Home</button>
+      <button id="mnavTrailers" class="flex-1 px-2 py-2 rounded-xl text-xs text-zinc-400">Trailers</button>
+      <button id="mnavDownloads" class="flex-1 px-2 py-2 rounded-xl text-xs text-zinc-400">Offline (<span id="dlBadgeMob">0</span>)</button>
+      <button id="mnavReadiness" class="flex-1 px-2 py-2 rounded-xl text-xs text-zinc-400">APK Check</button>
+    </div>
+  </div>
+</header>
+
+<main id="homeScreen" class="max-w-6xl mx-auto px-4 pb-24 pt-6">
+  <section class="relative rounded-3xl overflow-hidden border border-white/10 mb-6 min-h-[330px]">
+    <div id="heroBg" class="absolute inset-0 bg-cover bg-center scale-110 blur-sm opacity-40 hero-transition"></div>
+    <div class="absolute inset-0 bg-gradient-to-t from-[#07070b] via-[#07070b]/75 to-transparent"></div>
+    <div class="relative p-6 sm:p-10 flex flex-col sm:flex-row gap-6 items-start sm:items-end">
+      <img id="heroPoster" class="poster hero-poster w-32 sm:w-44 rounded-2xl shadow-2xl border border-white/10" alt="">
+      <div class="flex-1">
+        <div class="flex items-center gap-2 text-xs uppercase tracking-widest text-sky-400 mb-2"><span>Featured today</span><span class="text-zinc-600">·</span><span id="heroTimer" class="text-zinc-400">Next in 5s</span></div>
+        <h1 id="heroTitle" class="text-2xl sm:text-4xl font-extrabold tracking-tight"></h1>
+        <p id="heroMeta" class="text-sm text-zinc-400 mt-2"></p>
+        <p id="heroDesc" class="text-sm text-zinc-300 mt-3 max-w-2xl leading-relaxed"></p>
+        <div class="flex flex-wrap gap-3 mt-5">
+          <button id="heroPlay" class="px-5 py-3 rounded-2xl bg-sky-500 hover:bg-sky-400 text-zinc-950 font-bold text-sm">▶ Watch now</button>
+          <button id="heroInfo" class="px-5 py-3 rounded-2xl bg-white/10 hover:bg-white/20 border border-white/10 font-semibold text-sm">More info</button>
+          <button id="heroNext" class="px-4 py-3 rounded-2xl bg-white/5 hover:bg-white/10 border border-white/10 text-sm">Next featured ↻</button>
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <section class="mb-8 rounded-2xl border border-white/10 bg-white/5 p-4">
+    <div class="flex items-center justify-between gap-3 mb-3">
+      <div>
+        <div class="text-xs uppercase tracking-widest text-zinc-500">Home source</div>
+        <div id="homePluginName" class="text-sm font-bold">—</div>
+      </div>
+      <button id="btnSwitchPlugin" class="px-4 py-2.5 rounded-xl bg-sky-500 text-zinc-950 font-bold text-sm">Switch plugin ⇄</button>
+    </div>
+    <div id="homePluginChips" class="flex gap-2 overflow-x-auto no-scrollbar pb-1"></div>
+  </section>
+
+  <div id="rows"></div>
+  <div id="emptyState" class="hidden rounded-3xl border border-dashed border-white/15 p-10 text-center"></div>
+</main>
+
+<main id="downloadsScreen" class="hidden max-w-5xl mx-auto px-4 pb-24 pt-6">
+  <div class="flex items-center justify-between mb-5 flex-wrap gap-3">
+    <div>
+      <div class="text-xs uppercase tracking-[.2em] text-sky-400">Offline Library</div>
+      <h1 class="text-2xl font-bold mt-1">Downloaded Videos</h1>
+      <p class="text-xs text-zinc-400 mt-1">Saved locally to device storage (app-scoped Data directory on Android).</p>
+    </div>
+    <button id="btnRefreshDownloads" class="px-3 py-2 rounded-xl bg-white/10 border border-white/10 text-xs font-semibold">Refresh</button>
+  </div>
+  <div id="downloadsList" class="space-y-3"></div>
+  <div id="downloadsEmpty" class="hidden rounded-3xl border border-dashed border-white/15 p-10 text-center text-sm text-zinc-400">
+    No offline videos yet. Open any title and use the <strong>Hold to Download</strong> button (or pick episodes) to save it here.
+  </div>
+</main>
+
+<main id="readinessScreen" class="hidden max-w-5xl mx-auto px-4 pb-24 pt-6">
+  <section class="rounded-3xl border border-white/10 bg-gradient-to-br from-[#0e0e14] to-[#111827] p-5 sm:p-7 mb-5">
+    <div class="flex items-start justify-between gap-4 flex-wrap">
+      <div>
+        <div class="text-xs uppercase tracking-[.2em] text-sky-400">Before you build</div>
+        <h1 class="text-2xl sm:text-3xl font-extrabold tracking-tight mt-1">APK Readiness Check</h1>
+        <p class="text-sm text-zinc-400 mt-2 max-w-2xl">Estimate how reliably your installed plugins deliver working streams and offline downloads.</p>
+      </div>
+      <div class="text-right shrink-0">
+        <div id="overallPct" class="text-4xl sm:text-5xl font-black tabular-nums">0%</div>
+        <div class="text-[11px] uppercase tracking-widest text-zinc-500">overall readiness</div>
+        <div id="overallWord" class="text-xs font-bold mt-1">—</div>
+      </div>
+    </div>
+    <div class="mt-4 meter"><i id="overallBar" style="width:0%"></i></div>
+  </section>
+
+  <section class="rounded-3xl border border-white/10 bg-white/5 p-5 sm:p-6 mb-5">
+    <div class="flex items-center justify-between gap-3 flex-wrap mb-4">
+      <h2 class="font-bold">Plugin reliability</h2>
+      <div class="flex items-center gap-2">
+        <button id="btnAllReliable" class="px-3 py-2 rounded-xl bg-white/10 border border-white/10 text-xs font-bold">Set all 100%</button>
+        <button id="btnRealistic" class="px-3 py-2 rounded-xl bg-white/10 border border-white/10 text-xs font-bold">Realistic preset</button>
+      </div>
+    </div>
+    <div id="reliabilityList" class="space-y-3"></div>
+  </section>
+
+  <section class="grid md:grid-cols-2 gap-4 mb-5">
+    <div class="rounded-3xl border border-white/10 bg-white/5 p-5"><h2 class="font-bold mb-3">What the user gets</h2><div id="outcomeList" class="space-y-3"></div></div>
+    <div class="rounded-3xl border border-white/10 bg-white/5 p-5"><h2 class="font-bold mb-3">Failure map</h2><div id="failureList" class="space-y-3"></div></div>
+  </section>
+
+  <section class="rounded-3xl border border-white/10 bg-white/5 p-5 sm:p-6">
+    <h2 class="font-bold mb-3">Build safety gate</h2>
+    <div id="gateList" class="space-y-2"></div>
+    <button id="btnBuild" class="mt-4 w-full py-3.5 rounded-2xl font-bold text-sm">Run pre-build check</button>
+    <div id="buildResult" class="hidden mt-4"></div>
+  </section>
+</main>
+
+<main id="trailersScreen" class="hidden max-w-6xl mx-auto px-4 py-5">
+  <div class="flex items-center justify-between mb-4">
+    <div><div class="text-xs uppercase tracking-[.2em] text-sky-400">Discover</div><h1 class="text-2xl font-bold">Trailers</h1></div>
+    <div class="flex gap-2"><button id="trailerPrev" class="px-3 py-2 rounded-xl bg-white/5 border border-white/10">↑</button><button id="trailerNext" class="px-3 py-2 rounded-xl bg-white/5 border border-white/10">↓</button></div>
+  </div>
+  <div id="trailersViewport" class="overflow-y-auto no-scrollbar space-y-4 snap-y snap-mandatory max-w-md mx-auto"></div>
+</main>
+
+<!-- Details Modal -->
+<div id="detailsModal" class="fixed inset-0 z-40 hidden">
+  <div class="absolute inset-0 bg-black/80 backdrop-blur-sm" data-close></div>
+  <div class="relative max-w-3xl mx-auto mt-6 mb-6 max-h-[88vh] overflow-y-auto no-scrollbar bg-[#0e0e14] border border-white/10 rounded-3xl fade-in">
+    <div class="p-5 sm:p-7">
+      <div class="flex gap-5"><img id="dPoster" class="poster w-28 sm:w-40 rounded-2xl border border-white/10 shrink-0" alt=""><div class="flex-1 min-w-0"><h2 id="dTitle" class="text-xl sm:text-2xl font-bold"></h2><p id="dMeta" class="text-xs text-zinc-400 mt-2"></p><div id="dTags" class="flex flex-wrap gap-1.5 mt-2"></div><p id="dDesc" class="text-sm text-zinc-300 mt-3 leading-relaxed"></p>
+        <div class="flex flex-wrap gap-2 mt-4">
+          <button id="dTrailer" class="px-4 py-2.5 rounded-xl bg-indigo-500 text-white font-bold text-sm">▶ Trailer</button>
+          <button id="dPlay" class="px-4 py-2.5 rounded-xl bg-sky-500 text-zinc-950 font-bold text-sm">▶ Play</button>
+          <button id="dShare" class="px-4 py-2.5 rounded-xl bg-white/5 border border-white/10 text-sm">Copy info</button>
+        </div>
+        <div class="relative mt-2">
+          <button id="dDownload" class="w-full px-4 py-3 rounded-xl bg-white/10 border border-white/10 text-sm font-bold relative overflow-hidden">⬇ Hold to Download</button>
+          <div id="dDownloadFill" class="hold-fill"></div>
+        </div>
+        <p id="dDownloadHint" class="text-[11px] text-zinc-500 mt-1">Long-press to download this title from every plugin that has it.</p>
+      </div></div>
+
+      <div id="dEpisodesWrap" class="mt-6 hidden">
+        <div class="flex items-center justify-between mb-3">
+          <h3 class="text-xs uppercase tracking-widest text-zinc-500">Episodes</h3>
+          <span id="dEpCount" class="text-[11px] text-zinc-500"></span>
+        </div>
+        <div id="dEpisodes" class="grid grid-cols-3 sm:grid-cols-5 gap-2"></div>
+        <button id="dDownloadEpisodes" class="mt-3 w-full py-3 rounded-xl bg-indigo-500 text-white font-bold text-sm disabled:opacity-40">⬇ Download selected episodes</button>
+      </div>
+
+      <div class="mt-6"><h3 class="text-xs uppercase tracking-widest text-zinc-500 mb-3">Available providers</h3><div id="dSources" class="space-y-2"></div></div>
+      <button class="mt-6 w-full py-3 rounded-xl bg-white/5 border border-white/10 text-sm" data-close>Close</button>
+    </div>
+  </div>
+</div>
+
+<!-- Providers & Remote Repo Modal -->
+<div id="pluginsModal" class="fixed inset-0 z-40 hidden">
+  <div class="absolute inset-0 bg-black/80 backdrop-blur-sm" data-close></div>
+  <div class="relative max-w-2xl mx-auto mt-6 mb-6 max-h-[88vh] overflow-y-auto no-scrollbar bg-[#0e0e14] border border-white/10 rounded-3xl fade-in">
+    <div class="p-5 sm:p-7">
+      <div class="flex items-center justify-between"><div><h2 class="text-xl font-bold">Providers &amp; plugins</h2><p class="text-xs text-zinc-500 mt-1">Fetch remote JSON repositories, install updates, and switch active source.</p></div><button class="w-10 h-10 rounded-xl bg-white/5 border border-white/10" data-close>✕</button></div>
+      <div class="mt-4 p-4 rounded-2xl bg-white/5 border border-white/10">
+        <label class="block text-xs uppercase tracking-widest text-sky-400 mb-2">Add Remote Plugin Repo (JSON manifest)</label>
+        <div class="flex gap-2">
+          <input id="repoUrlInput" type="url" placeholder="https://your-host.com/plugins.json" class="flex-1 bg-black/40 border border-white/15 rounded-xl px-3 py-2.5 text-sm">
+          <button id="btnFetchRepo" class="px-4 py-2.5 rounded-xl bg-indigo-500 text-white font-bold text-xs">Fetch</button>
+          <button id="btnCheckUpdates" class="px-3 py-2.5 rounded-xl bg-white/10 border border-white/10 text-xs">Updates</button>
+        </div>
+      </div>
+      <div class="mt-4 p-4 rounded-2xl bg-sky-500/10 border border-sky-400/20"><label for="providerSelect" class="block text-sm font-semibold mb-2">Active provider</label><select id="providerSelect" class="w-full bg-[#12121a] border border-white/15 rounded-xl px-3 py-3 text-sm"></select></div>
+      <div id="pluginList" class="space-y-2 mt-4"></div>
+    </div>
+  </div>
+</div>
+
+<!-- Settings Modal -->
+<div id="settingsModal" class="fixed inset-0 z-40 hidden">
+  <div class="absolute inset-0 bg-black/80 backdrop-blur-sm" data-close></div>
+  <div class="relative max-w-xl mx-auto mt-6 mb-6 max-h-[88vh] overflow-y-auto no-scrollbar bg-[#0e0e14] border border-white/10 rounded-3xl fade-in">
+    <div class="p-5 sm:p-7">
+      <div class="flex items-center justify-between"><div><h2 class="text-xl font-bold">Playback settings</h2><p class="text-xs text-zinc-500 mt-1">Choose defaults for the video player.</p></div><button class="w-10 h-10 rounded-xl bg-white/5 border border-white/10" data-close>✕</button></div>
+      <div class="space-y-4 mt-5">
+        <label class="block p-4 rounded-2xl bg-white/5 border border-white/10"><span class="block text-sm font-semibold mb-2">Default screen ratio</span><select id="settingRatio" class="w-full bg-[#12121a] border border-white/15 rounded-xl px-3 py-3 text-sm"><option value="contain">Fit video</option><option value="16/9">16:9 Widescreen</option><option value="21/9">21:9 Cinema</option><option value="4/3">4:3 Classic</option><option value="1/1">1:1 Square</option></select></label>
+        <label class="block p-4 rounded-2xl bg-white/5 border border-white/10"><span class="block text-sm font-semibold mb-2">Default playback speed</span><select id="settingSpeed" class="w-full bg-[#12121a] border border-white/15 rounded-xl px-3 py-3 text-sm"><option value="0.75">0.75×</option><option value="1" selected>1× Normal</option><option value="1.25">1.25×</option><option value="1.5">1.5×</option><option value="2">2×</option></select></label>
+        <label class="block p-4 rounded-2xl bg-white/5 border border-white/10"><span class="block text-sm font-semibold mb-2">Default volume <span id="settingVolText" class="text-sky-300">80%</span></span><input id="settingVolume" type="range" min="0" max="100" value="80" class="w-full"></label>
+        <label class="flex items-center justify-between gap-3 p-4 rounded-2xl bg-white/5 border border-white/10"><span><span class="block text-sm font-semibold">Auto-hide player controls</span></span><input id="settingAutoHide" type="checkbox" checked class="w-5 h-5 accent-sky-400"></label>
+      </div>
+      <button id="settingsDone" class="mt-5 w-full py-3 rounded-xl bg-sky-500 text-zinc-950 font-bold text-sm">Done</button>
+    </div>
+  </div>
+</div>
+
+<!-- Download Modal -->
+<div id="downloadModal" class="fixed inset-0 z-[55] hidden">
+  <div class="absolute inset-0 bg-black/80 backdrop-blur-sm" data-close></div>
+  <div class="relative max-w-2xl mx-auto mt-10 mb-6 max-h-[80vh] overflow-y-auto no-scrollbar bg-[#0e0e14] border border-white/10 rounded-3xl fade-in">
+    <div class="p-5 sm:p-7">
+      <div class="flex items-center justify-between"><div><h2 class="text-lg font-bold">Download from available plugins</h2><p id="dlSubtitle" class="text-xs text-zinc-500 mt-1"></p></div><button class="w-10 h-10 rounded-xl bg-white/5 border border-white/10" data-close>✕</button></div>
+      <div id="dlList" class="space-y-2 mt-5"></div>
+    </div>
+  </div>
+</div>
+
+<!-- Modern Streaming Video Player -->
+<div id="playerScreen" class="fixed inset-0 z-50 hidden bg-black select-none">
+  <div id="playerLayout" class="relative w-full h-full flex flex-col overflow-hidden">
+    <div id="videoStage" class="absolute inset-0 grid place-items-center bg-black overflow-hidden">
+      <video id="videoEl" class="player-ratio bg-black" playsinline preload="auto"></video>
+      <div id="playerLoader" class="absolute inset-0 hidden grid place-items-center bg-black/65 backdrop-blur-sm pointer-events-none z-20">
+        <div class="flex flex-col items-center gap-4 px-6 py-5 rounded-3xl bg-[#0e0e14]/85 border border-white/15 shadow-2xl">
+          <div class="buf-ring-wrap">
+            <div class="buf-ring"></div>
+            <div class="buf-ring-inner"></div>
+            <div class="buf-bars"><i></i><i></i><i></i><i></i></div>
+          </div>
+          <div id="loaderText" class="text-xs text-zinc-200 font-semibold tracking-wide">Buffering stream…</div>
+        </div>
+      </div>
+      <div class="absolute inset-y-0 left-0 w-1/4 z-[5]" id="tapLeft"></div>
+      <div class="absolute inset-y-0 right-0 w-1/4 z-[5]" id="tapRight"></div>
+      <button id="centerPlay" class="absolute z-[6] w-16 h-16 sm:w-20 sm:h-20 rounded-full bg-black/50 backdrop-blur-md border border-white/25 grid place-items-center text-white text-2xl transition-opacity duration-200" aria-label="Play or pause">
+        <svg id="centerIconPlay" class="w-8 h-8 ml-0.5" fill="currentColor" viewBox="0 0 24 24"><path d="M8 5v14l11-7z"/></svg>
+        <svg id="centerIconPause" class="w-8 h-8 hidden" fill="currentColor" viewBox="0 0 24 24"><path d="M6 19h4V5H6v14zm8-14v14h4V5h-4z"/></svg>
+      </button>
+    </div>
+
+    <div id="playerChrome" class="relative z-10 flex flex-col justify-between h-full bg-gradient-to-t from-black/95 via-black/15 to-black/80 transition-opacity duration-300 pointer-events-none">
+      <div class="p-3 sm:p-5 flex items-center gap-3 pointer-events-auto">
+        <button id="pClose" class="w-10 h-10 rounded-full glass-btn grid place-items-center shrink-0" aria-label="Back">
+          <svg class="w-5 h-5" fill="none" stroke="currentColor" stroke-width="2.2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M15 19l-7-7 7-7"/></svg>
+        </button>
+        <div class="min-w-0">
+          <div id="pTitle" class="font-bold truncate text-sm sm:text-base drop-shadow"></div>
+          <div id="pSource" class="text-[11px] text-zinc-300/90 truncate"></div>
+        </div>
+        <div class="ml-auto flex items-center gap-2 shrink-0">
+          <button id="pSources" class="h-9 px-3.5 rounded-full bg-indigo-500/90 hover:bg-indigo-400 text-white text-xs font-bold flex items-center gap-1.5 shadow-lg">
+            <span>⇄</span><span class="control-label">Sources</span>
+          </button>
+          <span id="pBadge" class="pill px-2.5 py-1 rounded-full bg-white/15 backdrop-blur border border-white/15 hidden sm:inline-block"></span>
+        </div>
+      </div>
+
+      <div class="p-3 sm:p-5 space-y-2.5 safe-bottom pointer-events-auto">
+        <div class="flex items-center gap-3">
+          <span id="pCur" class="text-xs tabular-nums text-zinc-200 w-11 text-right">0:00</span>
+          <div class="p-seek-wrap flex-1">
+            <div class="p-seek-track">
+              <div id="pSeekBuf" class="p-seek-buf"></div>
+              <div id="pSeekFill" class="p-seek-fill"></div>
+            </div>
+            <input id="pSeek" type="range" min="0" max="1000" value="0" class="p-seek-input" aria-label="Seek video">
+          </div>
+          <span id="pDur" class="text-xs tabular-nums text-zinc-400 w-11">0:00</span>
+        </div>
+
+        <div class="flex items-center gap-2 flex-wrap">
+          <button id="pPlay" class="w-10 h-10 rounded-full bg-white text-zinc-950 grid place-items-center hover:scale-105 transition" aria-label="Play or pause">
+            <svg id="pIconPlay" class="w-5 h-5 ml-0.5" fill="currentColor" viewBox="0 0 24 24"><path d="M8 5v14l11-7z"/></svg>
+            <svg id="pIconPause" class="w-5 h-5 hidden" fill="currentColor" viewBox="0 0 24 24"><path d="M6 19h4V5H6v14zm8-14v14h4V5h-4z"/></svg>
+          </button>
+          <button id="pBack" class="h-9 px-2.5 rounded-full glass-btn text-xs font-semibold" title="Back 10s">-10s</button>
+          <button id="pFwd" class="h-9 px-2.5 rounded-full glass-btn text-xs font-semibold" title="Forward 10s">+10s</button>
+
+          <div class="hidden sm:flex items-center gap-1.5 ml-1">
+            <button id="pMute" class="w-9 h-9 rounded-full glass-btn grid place-items-center text-sm" aria-label="Mute">🔊</button>
+            <input id="pVol" type="range" min="0" max="100" value="80" class="w-20" aria-label="Volume">
+          </div>
+
+          <div class="ml-auto flex items-center gap-1.5">
+            <button id="pDownloadNow" class="h-9 px-3 rounded-full glass-btn text-xs font-semibold flex items-center gap-1" title="Download video">⬇ <span class="control-label">Save</span></button>
+            <button id="pSpeed" class="h-9 px-2.5 rounded-full glass-btn text-xs font-bold">1×</button>
+            <select id="pRatio" class="h-9 px-2 rounded-full glass-btn text-xs text-white" aria-label="Aspect ratio">
+              <option value="contain" class="bg-zinc-900">Fit</option>
+              <option value="16/9" class="bg-zinc-900">16:9</option>
+              <option value="21/9" class="bg-zinc-900">21:9</option>
+              <option value="4/3" class="bg-zinc-900">4:3</option>
+              <option value="1/1" class="bg-zinc-900">1:1</option>
+            </select>
+            <button id="pRotate" class="w-9 h-9 rounded-full glass-btn grid place-items-center text-sm" title="Rotate 90°">↻</button>
+            <button id="pCC" class="w-9 h-9 rounded-full glass-btn grid place-items-center text-[11px] font-black" title="Subtitles">CC</button>
+            <button id="pFs" class="w-9 h-9 rounded-full glass-btn grid place-items-center text-base" title="Fullscreen">⛶</button>
+          </div>
+        </div>
+      </div>
+    </div>
+  </div>
+</div>
+
+<!-- Switch Source Modal -->
+<div id="sourcesModal" class="fixed inset-0 z-[58] hidden">
+  <div class="absolute inset-0 bg-black/80 backdrop-blur-sm" data-close></div>
+  <div class="relative max-w-xl mx-auto mt-10 mb-6 max-h-[80vh] overflow-y-auto no-scrollbar bg-[#0e0e14] border border-white/10 rounded-3xl fade-in">
+    <div class="p-5 sm:p-7">
+      <div class="flex items-center justify-between"><div><h2 class="text-lg font-bold">Switch source</h2><p id="srcSubtitle" class="text-xs text-zinc-500 mt-1"></p></div><button class="w-10 h-10 rounded-xl bg-white/5 border border-white/10" data-close>✕</button></div>
+      <div id="srcList" class="space-y-2 mt-5"></div>
+    </div>
+  </div>
+</div>
+
+<div id="toast" class="fixed left-1/2 -translate-x-1/2 bottom-6 z-[60] hidden"><div id="toastBody" class="px-4 py-3 rounded-2xl bg-[#14141c] border border-white/15 shadow-2xl text-sm max-w-[90vw] text-center"></div></div>
+<footer class="max-w-6xl mx-auto px-4 pb-8 text-[11px] text-zinc-600"><div class="border-t border-white/10 pt-5 flex justify-between gap-2 flex-wrap"><span>streaxxio · made by RayT</span><span>HLS/MP4 streaming &amp; offline library</span></div></footer>
+
+<script>
+document.addEventListener("DOMContentLoaded", () => {
+"use strict";
+const $=id=>document.getElementById(id);
+const esc=s=>String(s).replace(/&/g,"&amp;").replace(/</g,"&lt;").replace(/>/g,"&gt;").replace(/"/g,"&quot;");
+const clamp=(v,a,b)=>Math.min(b,Math.max(a,v));
+const fmtTime=s=>{s=Math.max(0,Math.floor(s||0));const h=Math.floor(s/3600),m=Math.floor((s%3600)/60),r=s%60;return h?h+":"+String(m).padStart(2,"0")+":"+String(r).padStart(2,"0"):m+":"+String(r).padStart(2,"0")};
+const pct=n=>Math.round(clamp(n,0,1)*100)+"%";
+let toastTimer=0;
+function toast(msg){$("toastBody").textContent=msg;$("toast").classList.remove("hidden");clearTimeout(toastTimer);toastTimer=setTimeout(()=>$("toast").classList.add("hidden"),2800)}
+function posterURI(title,c1,c2){const seed=[...title].reduce((a,c)=>a+c.charCodeAt(0),0);const svg=`<svg xmlns="http://www.w3.org/2000/svg" width="400" height="600" viewBox="0 0 400 600"><defs><linearGradient id="g"><stop stop-color="${c1}"/><stop offset="1" stop-color="${c2}"/></linearGradient></defs><rect width="400" height="600" fill="url(#g)"/><circle cx="${90+seed%150}" cy="${150+seed%130}" r="110" fill="rgba(255,255,255,.11)"/><circle cx="${300-seed%110}" cy="460" r="100" fill="rgba(0,0,0,.24)"/><text x="26" y="514" font-family="Arial,sans-serif" font-size="30" font-weight="700" fill="white">${esc(title)}</text><text x="26" y="552" font-family="Arial,sans-serif" font-size="16" fill="rgba(255,255,255,.68)">streaxxio</text></svg>`;return "data:image/svg+xml;charset=utf-8,"+encodeURIComponent(svg)}
+
+const SAMPLE_MP4="https://commondatastorage.googleapis.com/gtv-videos-bucket/sample/BigBuckBunny.mp4";
+const SAMPLE_MP4_2="https://commondatastorage.googleapis.com/gtv-videos-bucket/sample/Sintel.mp4";
+const SAMPLE_MP4_3="https://commondatastorage.googleapis.com/gtv-videos-bucket/sample/ElephantsDream.mp4";
+
+const CATALOG=[
+{id:"a1",title:"Big Buck Bunny",year:2008,rating:"8.1",tags:["Animation","Short"],dur:10,url:SAMPLE_MP4,desc:"A gentle giant rabbit takes comedic revenge on three bullying rodents in a lush open-source animated short.",c:["#0f172a","#1d4ed8"],row:"Trending",offlineAllowed:true},
+{id:"a2",title:"Sintel",year:2010,rating:"8.4",tags:["Fantasy","Adventure"],dur:15,url:SAMPLE_MP4_2,desc:"A lone warrior searches a mythic world for her lost baby dragon in Blender Foundation's acclaimed short film.",c:["#450a0a","#b45309"],row:"Trending",offlineAllowed:true},
+{id:"a3",title:"Elephants Dream",year:2006,rating:"7.6",tags:["Sci-Fi","Surreal"],dur:11,url:SAMPLE_MP4_3,desc:"Two travelers explore a sprawling, shifting mechanical world in the first open-source movie project.",c:["#1e1b4b","#7c3aed"],row:"Trending",offlineAllowed:true},
+{id:"b1",title:"Lakeside Bones",year:2023,rating:"8.0",tags:["Drama","Mystery"],dur:112,url:SAMPLE_MP4,desc:"A retired diver returns to the lake where her brother went missing and finds the town guarding a decade of silence.",c:["#0c4a6e","#38bdf8"],row:"New releases",offlineAllowed:true},
+{id:"b2",title:"Signal Drift",year:2024,rating:"7.8",tags:["Sci-Fi","Thriller"],dur:98,url:SAMPLE_MP4_2,desc:"A radio astronomer intercepts a broadcast that predates her own discovery, and knows her name.",c:["#27272a","#a1a1aa"],row:"New releases",offlineAllowed:true},
+{id:"c1",title:"Nights of Cinder",year:2024,rating:"8.4",tags:["Action","Crime"],dur:126,url:SAMPLE_MP4_3,desc:"Two rival couriers must share a package across a city that closes one street at a time.",c:["#78350f","#fbbf24"],row:"Critics' picks",offlineAllowed:true},
+{id:"t1",title:"Ridgeway Detectives",year:2023,rating:"8.5",tags:["Series","Crime"],dur:45,url:SAMPLE_MP4,desc:"A small-town police unit works one unsolved case per episode in the hills above the valley.",c:["#111827","#2563eb"],row:"TV Series",type:"series",seasons:2,episodes:6,offlineAllowed:true},
+{id:"n1",title:"Moonlit Blade Academy",year:2024,rating:"8.7",tags:["Anime","Action"],dur:24,url:SAMPLE_MP4_2,desc:"Students at a floating sword school train for a tournament that decides the fate of two moons.",c:["#4c1d95","#f472b6"],row:"Anime",type:"anime",seasons:2,episodes:8,offlineAllowed:true},
+{id:"n2",title:"Sky Serpent Chronicles",year:2023,rating:"8.3",tags:["Anime","Adventure"],dur:24,url:SAMPLE_MP4_3,desc:"A courier girl and her serpent-shaped cloud drift across floating islands delivering lost names.",c:["#0f766e","#22d3ee"],row:"Anime",type:"anime",seasons:1,episodes:6,offlineAllowed:true}
+];
+CATALOG.forEach(m=>{if(!m.poster)m.poster=posterURI(m.title,m.c[0],m.c[1])});
+
+const PLUGINS=[
+{id:"core",name:"Core Catalog",version:"2.4.1",installed:true,lang:"English",flag:"🇺🇸",note:"Public-domain MP4 catalog with offline downloads.",browse:true,reliability:92,offlineAllowed:true},
+{id:"hd",name:"HD Resolver",version:"2.1.3",installed:true,lang:"English",flag:"🇬🇧",note:"High-definition stream profile.",browse:true,reliability:88,offlineAllowed:true},
+{id:"cloud",name:"Cloud Stream",version:"1.3.0",installed:true,lang:"English",flag:"🇨🇦",note:"Adaptive stream profile.",browse:true,reliability:82,offlineAllowed:true},
+{id:"jp",name:"Nihon Stream",version:"3.0.2",installed:true,lang:"Japanese",flag:"🇯🇵",note:"Anime-friendly source catalog.",browse:true,reliability:80,offlineAllowed:true},
+{id:"trailer",name:"Trailer Hub",version:"1.1.0",installed:true,lang:"English",flag:"🇦🇺",note:"Enables the vertical Trailers feed.",browse:false,reliability:90,offlineAllowed:true}
+];
+
+const state={
+  activeProvider:"core",
+  search:"",
+  featuredIndex:0,
+  featuredSeconds:5,
+  page:"home",
+  player:{volume:.8,muted:false,speed:1,ratio:"contain",rotated:false,autoHide:true,cc:false},
+  current:null,
+  detail:null,
+  selectedEpisodes:new Set()
+};
+const hlsRef={current:null};
+function pluginById(id){return PLUGINS.find(p=>p.id===id)}
+function currentFeatured(){return CATALOG[state.featuredIndex%CATALOG.length]}
+function browseProviders(){return PLUGINS.filter(p=>p.installed&&p.browse)}
+function activeBrowse(){return pluginById(state.activeProvider)||browseProviders()[0]||null}
+
+function providerIdsFor(m){
+  const all=browseProviders();
+  if(!all.length)return [];
+  const ids=[];
+  all.forEach(p=>{
+    if(["core","hd","cloud"].includes(p.id)||(m.type==="anime"&&p.id==="jp")||p.repoUrl)ids.push(p);
+  });
+  return ids.length?ids:[all[0]];
+}
+function getSources(m){
+  return providerIdsFor(m).map(p=>{
+    let label="Standard · 720p",profile="MP4 Stream",url=m.url||SAMPLE_MP4;
+    if(p.id==="hd"){label="HD · 1080p";profile="High quality";url=m.url||SAMPLE_MP4_2}
+    if(p.id==="cloud"){label="Cloud Stream · Auto";profile="Adaptive";url=m.url||SAMPLE_MP4_3}
+    if(p.id==="jp"){label="Japanese · 720p";profile="Anime track";url=m.url||SAMPLE_MP4_2}
+    return {id:p.id,label,plugin:p.name,lang:p.lang,flag:p.flag,profile,url,offlineAllowed:p.offlineAllowed!==false&&m.offlineAllowed!==false};
+  });
+}
+
+/* ---------- hero ---------- */
+function renderHero(){
+  const m=currentFeatured();
+  $("heroPoster").src=m.poster;
+  $("heroBg").style.backgroundImage=`url("${m.poster}")`;
+  $("heroTitle").textContent=m.title;
+  $("heroMeta").textContent=`${m.year} · ${m.tags.join(" / ")} · ★ ${m.rating} · ${m.dur}m`;
+  $("heroDesc").textContent=m.desc;
+  $("heroTimer").textContent="Next in "+state.featuredSeconds+"s";
+}
+function nextFeatured(){state.featuredIndex=(state.featuredIndex+1)%CATALOG.length;state.featuredSeconds=5;renderHero()}
+setInterval(()=>{state.featuredSeconds--;if(state.featuredSeconds<=0)nextFeatured();else if(state.page==="home")$("heroTimer").textContent="Next in "+state.featuredSeconds+"s"},1000);
+$("heroNext").addEventListener("click",nextFeatured);
+$("heroPlay").onclick=()=>{const m=currentFeatured(),s=getSources(m)[0];if(s)openPlayer(m,s,false)};
+$("heroInfo").onclick=()=>openDetails(currentFeatured());
+
+/* ---------- home plugin switcher ---------- */
+function renderHomePlugin(){
+  const bp=browseProviders(),cur=activeBrowse();
+  $("homePluginName").innerHTML=cur?`<span class="flag-chip mr-1">${cur.flag}</span>${esc(cur.name)} <span class="text-zinc-500 font-normal text-xs">· ${esc(cur.lang)}</span>`:'<span class="text-zinc-500">No plugin installed</span>';
+  const chips=$("homePluginChips");chips.innerHTML="";
+  bp.forEach(p=>{
+    const active=cur&&p.id===cur.id;
+    const b=document.createElement("button");
+    b.className="shrink-0 px-3 py-2 rounded-xl text-xs border "+(active?"bg-sky-500 text-zinc-950 border-sky-400 font-bold":"bg-white/5 border-white/10 text-zinc-300");
+    b.innerHTML=`<span class="flag-chip">${p.flag}</span> ${esc(p.name)}`;
+    b.onclick=()=>setActiveProvider(p.id);
+    chips.appendChild(b);
+  });
+}
+function setActiveProvider(id){
+  if(!pluginById(id))return;
+  state.activeProvider=id;
+  toast("Home plugin: "+pluginById(id).name);
+  renderHomePlugin();renderRows();renderProviderSelect();
+}
+$("btnSwitchPlugin").onclick=()=>{
+  const bp=browseProviders();
+  if(bp.length<2){toast("Install more plugins in Providers first");openModal("pluginsModal");return}
+  const i=bp.findIndex(p=>p.id===state.activeProvider);
+  setActiveProvider(bp[(i+1)%bp.length].id);
+};
+
+/* ---------- catalog rows ---------- */
+function matchesSearch(m){const q=state.search.trim().toLowerCase();return !q||(m.title+" "+m.tags.join(" ")+" "+m.year).toLowerCase().includes(q)}
+function renderRows(){
+  const rows=$("rows"),empty=$("emptyState");rows.innerHTML="";empty.classList.add("hidden");
+  if(!browseProviders().length){empty.classList.remove("hidden");empty.innerHTML='<div class="text-lg font-bold mb-2">No catalog provider is on</div>';renderHomePlugin();return}
+  const filtering=!!state.search.trim();
+  const rowNames=filtering?["Search results"]:[...new Set(CATALOG.map(m=>m.row))];
+  let count=0;
+  rowNames.forEach(rn=>{
+    const items=filtering?CATALOG.filter(matchesSearch):CATALOG.filter(m=>m.row===rn);
+    if(!items.length)return;
+    count+=items.length;
+    const sec=document.createElement("section");sec.className="mb-9";
+    sec.innerHTML=`<h2 class="text-base sm:text-lg font-bold mb-3 px-1">${esc(rn)} <span class="text-[11px] text-zinc-500 font-normal">${items.length} titles</span></h2>`;
+    const strip=document.createElement("div");strip.className="flex gap-4 overflow-x-auto no-scrollbar pb-3 px-1";
+    items.forEach(m=>{
+      const b=document.createElement("button");
+      b.className="card shrink-0 w-32 sm:w-40 text-left rounded-2xl";
+      const multi=m.type==="series"||m.type==="anime";
+      b.innerHTML=`<div class="relative rounded-2xl overflow-hidden border border-white/10"><img class="poster w-full" src="${m.poster}" alt=""><span class="absolute top-2 right-2 pill px-1.5 py-0.5 rounded bg-black/60">★ ${m.rating}</span>${multi?`<span class="absolute top-2 left-2 pill px-1.5 py-0.5 rounded bg-indigo-500/80">${m.episodes} EP</span>`:""}<div class="absolute bottom-0 inset-x-0 p-2 bg-gradient-to-t from-black/90 to-transparent"><div class="text-[11px] font-bold truncate">${esc(m.title)}</div><div class="text-[10px] text-zinc-400">${m.year} · ${esc(m.tags[0])}</div></div></div>`;
+      b.onclick=()=>openDetails(m);
+      strip.appendChild(b);
+    });
+    sec.appendChild(strip);rows.appendChild(sec);
+  });
+  if(filtering&&!count){empty.classList.remove("hidden");empty.innerHTML=`<div class="font-bold">No matches for “${esc(state.search)}”</div>`}
+  renderHomePlugin();
+}
+
+/* ---------- modals ---------- */
+function openModal(id){$(id).classList.remove("hidden")}
+function closeModal(id){$(id).classList.add("hidden")}
+document.querySelectorAll("[data-close]").forEach(el=>el.addEventListener("click",e=>{const m=e.target.closest(".fixed");if(m)closeModal(m.id)}));
+
+/* ---------- real download helper ---------- */
+async function triggerRealDownload(movie, src, labelSuffix=""){
+  try{
+    toast(`Starting download: ${movie.title}${labelSuffix}…`);
+    await StreaxxioCore.downloadMediaFile({
+      id: movie.id + (labelSuffix ? "_" + labelSuffix.replace(/\s+/g,"") : "") + "_" + (src.id || "src"),
+      title: movie.title + labelSuffix,
+      url: src.url,
+      poster: movie.poster,
+      offlineAllowed: src.offlineAllowed !== false,
+      onProgress: p => toast(`Downloading ${movie.title}${labelSuffix}: ${p}%`)
+    });
+    toast(`Saved offline: ${movie.title}${labelSuffix}`);
+    refreshDownloadsUI();
+  }catch(e){
+    toast(e.message || "Download failed");
+  }
+}
+
+/* ---------- long press download ---------- */
+let holdTimer=0,holdRaf=0,holdStart=0,holdDone=false;
+const HOLD_MS=1800;
+function beginHold(){
+  if(holdRaf||holdTimer)return;
+  holdDone=false;holdStart=performance.now();
+  const fill=$("dDownloadFill");fill.style.width="0%";
+  const step=()=>{
+    const p=clamp((performance.now()-holdStart)/HOLD_MS,0,1);
+    fill.style.width=(p*100)+"%";
+    if(p>=1){endHold(true);return}
+    holdRaf=requestAnimationFrame(step);
+  };
+  holdRaf=requestAnimationFrame(step);
+  holdTimer=setTimeout(()=>endHold(true),HOLD_MS+60);
+}
+function endHold(completed){
+  clearTimeout(holdTimer);cancelAnimationFrame(holdRaf);holdTimer=0;holdRaf=0;
+  setTimeout(()=>{$("dDownloadFill").style.width="0%"},180);
+  if(completed&&!holdDone){holdDone=true;if(state.detail)openDownloadModal(state.detail)}
+}
+const dlBtn=$("dDownload");
+dlBtn.addEventListener("pointerdown",e=>{e.preventDefault();beginHold()});
+dlBtn.addEventListener("pointerup",()=>endHold(false));
+dlBtn.addEventListener("pointerleave",()=>endHold(false));
+dlBtn.addEventListener("pointercancel",()=>endHold(false));
+
+function openDownloadModal(m){
+  $("dlSubtitle").textContent=m.title+" · "+m.year;
+  const list=$("dlList");list.innerHTML="";
+  getSources(m).forEach(src=>{
+    const row=document.createElement("div");
+    row.className="p-4 rounded-2xl bg-white/5 border border-white/10 flex items-center gap-3";
+    row.innerHTML=`<div class="w-10 h-10 rounded-xl bg-gradient-to-br from-sky-400/30 to-indigo-500/30 grid place-items-center text-lg">${src.flag}</div>
+      <div class="flex-1 min-w-0"><div class="text-sm font-semibold">${esc(src.plugin)}</div><div class="text-[11px] text-zinc-500">${esc(src.label)} · ${esc(src.profile)}</div></div>
+      <button class="px-3 py-2 rounded-xl text-xs font-bold bg-sky-500 text-black">Download</button>`;
+    row.querySelector("button").onclick=()=>triggerRealDownload(m,src);
+    list.appendChild(row);
+  });
+  openModal("downloadModal");
+}
+
+/* ---------- episode picker ---------- */
+function buildEpisodes(m){
+  state.selectedEpisodes=new Set();
+  const wrap=$("dEpisodesWrap");
+  if(m.type!=="series"&&m.type!=="anime"){wrap.classList.add("hidden");return}
+  wrap.classList.remove("hidden");
+  const grid=$("dEpisodes");grid.innerHTML="";
+  for(let i=1;i<=m.episodes;i++){
+    const b=document.createElement("button");
+    b.className="ep-chip px-2 py-2 rounded-xl bg-white/5 border border-white/10 text-xs font-bold";
+    b.textContent="E"+i;
+    b.onclick=()=>{
+      if(state.selectedEpisodes.has(i)){state.selectedEpisodes.delete(i);b.classList.remove("bg-sky-500","text-zinc-950");b.classList.add("bg-white/5")}
+      else{state.selectedEpisodes.add(i);b.classList.add("bg-sky-500","text-zinc-950");b.classList.remove("bg-white/5")}
+      $("dEpCount").textContent=state.selectedEpisodes.size?state.selectedEpisodes.size+" selected":"Tap episodes to select";
+      $("dDownloadEpisodes").disabled=state.selectedEpisodes.size===0;
+    };
+    grid.appendChild(b);
+  }
+  $("dEpCount").textContent="Tap episodes to select";
+  $("dDownloadEpisodes").disabled=true;
+}
+$("dDownloadEpisodes").onclick=async()=>{
+  const m=state.detail;if(!m)return;
+  const src=getSources(m)[0];if(!src)return;
+  const eps=[...state.selectedEpisodes].sort((a,b)=>a-b);
+  for(const ep of eps){await triggerRealDownload(m,src,` E${ep}`)}
+  closeModal("detailsModal");
+};
+
+/* ---------- details ---------- */
+function openDetails(m){
+  state.detail=m;
+  $("dPoster").src=m.poster;
+  $("dTitle").textContent=m.title;
+  $("dMeta").textContent=`${m.year} · ★ ${m.rating} · ${m.dur} min`;
+  $("dDesc").textContent=m.desc;
+  $("dTags").innerHTML=m.tags.map(t=>`<span class="px-2 py-0.5 rounded-full bg-white/5 border border-white/10 text-[11px]">${esc(t)}</span>`).join("");
+  buildEpisodes(m);
+  const srcs=getSources(m);
+  $("dSources").innerHTML="";
+  srcs.forEach(src=>{
+    const b=document.createElement("button");
+    b.className="w-full text-left p-4 rounded-2xl bg-white/5 hover:bg-white/10 border border-white/10";
+    b.innerHTML=`<div class="font-semibold text-sm"><span class="flag-chip mr-1">${src.flag}</span>${esc(src.label)}</div><div class="text-xs text-zinc-500 mt-1">${esc(src.plugin)} · ${esc(src.lang)} · ${src.profile}</div>`;
+    b.onclick=()=>{closeModal("detailsModal");openPlayer(m,src,false)};
+    $("dSources").appendChild(b);
+  });
+  openModal("detailsModal");
+}
+$("dPlay").onclick=()=>{if(!state.detail)return;const s=getSources(state.detail)[0];if(s){closeModal("detailsModal");openPlayer(state.detail,s,false)}};
+$("dTrailer").onclick=()=>{if(!state.detail)return;const s=getSources(state.detail)[0];if(s){closeModal("detailsModal");openPlayer(state.detail,s,true)}};
+$("dShare").onclick=async()=>{if(!state.detail)return;try{await navigator.clipboard.writeText(state.detail.title+" ("+state.detail.year+")");toast("Title copied")}catch(e){toast("Copy unavailable")}};
+
+/* ---------- plugins & remote repo fetch ---------- */
+async function syncSavedPlugins(){
+  try{
+    const saved=await StreaxxioCore.loadInstalledPlugins();
+    saved.forEach(sp=>{
+      if(!PLUGINS.some(p=>p.id===sp.id)){PLUGINS.push(sp)}
+      if(Array.isArray(sp.catalog)){
+        sp.catalog.forEach(it=>{
+          if(it.id&&!CATALOG.some(c=>c.id===it.id)){
+            CATALOG.push({
+              id:it.id,title:it.title||"Untitled",year:it.year||2026,rating:it.rating||"8.0",
+              tags:it.tags||["Stream"],dur:it.dur||60,desc:it.desc||"",url:it.url,
+              poster:it.poster||posterURI(it.title||"Stream","#0f172a","#38bdf8"),
+              row:sp.name||"Remote Plugins",offlineAllowed:sp.offlineAllowed!==false
+            });
+          }
+        });
+      }
+    });
+  }catch(e){}
+}
+function renderPlugins(){
+  const list=$("pluginList");list.innerHTML="";
+  PLUGINS.forEach(p=>{
+    const row=document.createElement("div");
+    row.className="p-4 rounded-2xl bg-white/5 border border-white/10 flex items-center gap-3";
+    row.innerHTML=`<div class="w-11 h-11 rounded-xl bg-gradient-to-br from-sky-400/30 to-indigo-500/30 grid place-items-center text-lg">${p.flag}</div>
+      <div class="flex-1 min-w-0"><div class="text-sm font-semibold">${esc(p.name)} <span class="text-zinc-600 text-xs">v${esc(p.version)}</span></div>
+      <div class="text-[11px] text-zinc-500">${esc(p.lang)} · ${esc(p.note||"")}</div></div>
+      <button class="px-3 py-2 rounded-xl text-xs font-bold ${p.installed?"bg-white/10 border border-white/10":"bg-sky-500 text-black"}">${p.installed?"Installed":"Install"}</button>`;
+    row.querySelector("button").onclick=()=>{
+      p.installed=!p.installed;
+      renderPlugins();renderRows();renderProviderSelect();renderReadiness();
+      $("plugCount").textContent=PLUGINS.filter(x=>x.installed).length;
+    };
+    list.appendChild(row);
+  });
+  renderProviderSelect();
+  $("plugCount").textContent=PLUGINS.filter(p=>p.installed).length;
+}
+function renderProviderSelect(){
+  const s=$("providerSelect");s.innerHTML="";
+  browseProviders().forEach(p=>{const o=document.createElement("option");o.value=p.id;o.textContent=p.flag+" "+p.name+" · "+p.lang;s.appendChild(o)});
+  s.value=state.activeProvider;
+}
+$("providerSelect").onchange=e=>setActiveProvider(e.target.value);
+$("btnPlugins").onclick=()=>{renderPlugins();openModal("pluginsModal")};
+
+$("btnFetchRepo").onclick=async()=>{
+  const url=$("repoUrlInput").value.trim();
+  if(!url)return toast("Enter a valid JSON manifest URL");
+  try{
+    const list=await StreaxxioCore.fetchRepoManifest(url);
+    for(const meta of list){meta.repoUrl=url;await StreaxxioCore.installOrUpdatePlugin(meta)}
+    await syncSavedPlugins();
+    renderPlugins();renderRows();
+    toast(`Fetched & installed ${list.length} plugin(s)`);
+  }catch(e){toast(e.message||"Failed to fetch repo")}
+};
+$("btnCheckUpdates").onclick=async()=>{
+  try{
+    const installed=await StreaxxioCore.loadInstalledPlugins();
+    const updates=await StreaxxioCore.checkPluginUpdates(installed);
+    if(!updates.length)return toast("All remote plugins are up to date");
+    for(const u of updates){await StreaxxioCore.installOrUpdatePlugin(u)}
+    await syncSavedPlugins();renderPlugins();renderRows();
+    toast(`Updated ${updates.length} plugin(s)`);
+  }catch(e){toast(e.message||"Update check failed")}
+};
+
+/* ---------- offline downloads view ---------- */
+async function refreshDownloadsUI(){
+  const dls=await StreaxxioCore.loadDownloads();
+  $("dlBadgeDesk").textContent=dls.length;
+  $("dlBadgeMob").textContent=dls.length;
+  const list=$("downloadsList"),empty=$("downloadsEmpty");
+  if(!list)return;
+  list.innerHTML="";
+  empty.classList.toggle("hidden",dls.length>0);
+  dls.forEach(d=>{
+    const row=document.createElement("div");
+    row.className="p-4 rounded-2xl bg-white/5 border border-white/10 flex items-center gap-4";
+    const mb=d.sizeBytes?(d.sizeBytes/1048576).toFixed(1)+" MB":"Offline file";
+    row.innerHTML=`<div class="w-12 h-16 rounded-lg bg-zinc-800 overflow-hidden shrink-0">${d.poster?`<img src="${d.poster}" class="w-full h-full object-cover">`:""}</div>
+      <div class="flex-1 min-w-0"><div class="font-bold text-sm truncate">${esc(d.title)}</div><div class="text-xs text-zinc-400 mt-1">${mb}</div></div>
+      <button class="playOff px-3.5 py-2 rounded-xl bg-sky-500 text-zinc-950 font-bold text-xs">▶ Play</button>
+      <button class="delOff px-3 py-2 rounded-xl bg-white/10 border border-white/10 text-xs text-rose-300">✕</button>`;
+    row.querySelector(".playOff").onclick=()=>{
+      openPlayer({id:d.id,title:d.title,url:d.localUri,offlineAllowed:true},{id:"offline",plugin:"Offline Storage",label:"Local File",flag:"💾",profile:"Offline",url:d.localUri,offlineAllowed:false},false);
+    };
+    row.querySelector(".delOff").onclick=async()=>{await StreaxxioCore.removeDownload(d.id);refreshDownloadsUI();toast("Removed offline file")};
+    list.appendChild(row);
+  });
+}
+$("btnRefreshDownloads").onclick=refreshDownloadsUI;
+
+/* ---------- modern video player ---------- */
+const video=$("videoEl");let chromeTimer=0;
+function showLoader(t){$("loaderText").textContent=t||"Buffering stream…";$("playerLoader").classList.remove("hidden")}
+function hideLoader(){$("playerLoader").classList.add("hidden")}
+function updatePlayIcons(playing){
+  $("pIconPlay").classList.toggle("hidden",playing);
+  $("pIconPause").classList.toggle("hidden",!playing);
+  $("centerIconPlay").classList.toggle("hidden",playing);
+  $("centerIconPause").classList.toggle("hidden",!playing);
+}
+function showChrome(){
+  $("playerChrome").style.opacity="1";
+  $("centerPlay").style.opacity="1";
+  clearTimeout(chromeTimer);
+  if(state.player.autoHide&&!video.paused){
+    chromeTimer=setTimeout(()=>{$("playerChrome").style.opacity="0";$("centerPlay").style.opacity="0"},3000);
+  }
+}
+function applyRatio(r){
+  video.style.aspectRatio=r==="contain"?"auto":r;
+  video.style.objectFit="contain";
+}
+function applyRotation(){
+  const layout=$("playerLayout");
+  layout.classList.toggle("rot90",state.player.rotated);
+  $("pRotate").classList.toggle("bg-sky-500/40",state.player.rotated);
+}
+function openPlayer(movie,src,isTrailer){
+  state.current={movie,src,isTrailer:!!isTrailer};
+  $("pTitle").textContent=movie.title+(isTrailer?" · Trailer":"");
+  $("pSource").textContent=`${src.flag} ${src.plugin} · ${src.label}`;
+  $("pBadge").textContent=isTrailer?"TRAILER":(src.profile||"STREAM");
+  $("pRatio").value=state.player.ratio;
+  $("pVol").value=Math.round(state.player.volume*100);
+  $("pSpeed").textContent=state.player.speed+"×";
+  video.volume=state.player.volume;video.muted=state.player.muted;video.playbackRate=state.player.speed;
+  applyRatio(state.player.ratio);applyRotation();
+  $("pCur").textContent="0:00";$("pDur").textContent="0:00";$("pSeek").value=0;$("pSeekFill").style.width="0%";
+  $("playerScreen").classList.remove("hidden");
+  showLoader("Connecting to source…");
+  StreaxxioCore.attachSourceToVideo(video,src.url,hlsRef);
+  video.play().then(()=>{hideLoader();updatePlayIcons(true);showChrome()}).catch(()=>{hideLoader();updatePlayIcons(false);showChrome()});
+}
+function closePlayer(){
+  clearTimeout(chromeTimer);
+  if(hlsRef.current){hlsRef.current.destroy();hlsRef.current=null}
+  video.pause();video.removeAttribute("src");video.load();
+  state.current=null;state.player.rotated=false;applyRotation();
+  $("playerScreen").classList.add("hidden");
+}
+function togglePlay(){
+  if(video.paused){showLoader("Resuming…");video.play().catch(()=>hideLoader())}else{video.pause()}
+  showChrome();
+}
+$("pClose").onclick=closePlayer;
+$("pPlay").onclick=togglePlay;
+$("centerPlay").onclick=togglePlay;
+$("pBack").onclick=()=>{showLoader("Seeking −10s…");video.currentTime=Math.max(0,(video.currentTime||0)-10);showChrome()};
+$("pFwd").onclick=()=>{showLoader("Seeking +10s…");video.currentTime=Math.min(video.duration||0,(video.currentTime||0)+10);showChrome()};
+$("tapLeft").ondblclick=()=>{showLoader("Seeking −10s…");video.currentTime=Math.max(0,(video.currentTime||0)-10);toast("−10s")};
+$("tapRight").ondblclick=()=>{showLoader("Seeking +10s…");video.currentTime=Math.min(video.duration||0,(video.currentTime||0)+10);toast("+10s")};
+$("playerScreen").addEventListener("pointermove",showChrome);
+$("playerScreen").addEventListener("pointerdown",showChrome);
+$("pSeek").oninput=e=>{
+  if(Number.isFinite(video.duration)&&video.duration>0){
+    const ratio=Number(e.target.value)/1000;
+    showLoader("Buffering…");
+    video.currentTime=video.duration*ratio;
+    $("pSeekFill").style.width=(ratio*100)+"%";
+    $("pCur").textContent=fmtTime(video.currentTime);
+  }
+  showChrome();
+};
+$("pVol").oninput=e=>{
+  state.player.volume=Number(e.target.value)/100;video.volume=state.player.volume;
+  state.player.muted=state.player.volume===0;video.muted=state.player.muted;
+  $("pMute").textContent=state.player.muted?"🔇":"🔊";
+};
+$("pMute").onclick=()=>{state.player.muted=!state.player.muted;video.muted=state.player.muted;$("pMute").textContent=state.player.muted?"🔇":"🔊"};
+$("pSpeed").onclick=()=>{const sp=[.75,1,1.25,1.5,2];state.player.speed=sp[(sp.indexOf(state.player.speed)+1)%sp.length];video.playbackRate=state.player.speed;$("pSpeed").textContent=state.player.speed+"×"};
+$("pRatio").onchange=e=>{state.player.ratio=e.target.value;applyRatio(e.target.value)};
+$("pRotate").onclick=()=>{state.player.rotated=!state.player.rotated;applyRotation()};
+$("pCC").onclick=()=>{const tracks=video.textTracks;if(!tracks||!tracks.length)return toast("No subtitle track in this stream");state.player.cc=!state.player.cc;for(let i=0;i<tracks.length;i++)tracks[i].mode=state.player.cc?"showing":"hidden"};
+$("pFs").onclick=()=>{const el=$("playerScreen");if(!document.fullscreenElement&&el.requestFullscreen)el.requestFullscreen().catch(()=>{});else if(document.exitFullscreen)document.exitFullscreen().catch(()=>{})};
+$("pDownloadNow").onclick=()=>{if(state.current)triggerRealDownload(state.current.movie,state.current.src)};
+
+video.addEventListener("loadstart",()=>showLoader("Loading stream…"));
+video.addEventListener("seeking",()=>showLoader("Buffering…"));
+video.addEventListener("seeked",hideLoader);
+video.addEventListener("waiting",()=>showLoader("Buffering…"));
+video.addEventListener("canplay",hideLoader);
+video.addEventListener("playing",()=>{hideLoader();updatePlayIcons(true);showChrome()});
+video.addEventListener("pause",()=>{hideLoader();updatePlayIcons(false);showChrome()});
+video.addEventListener("timeupdate",()=>{
+  if(Number.isFinite(video.duration)&&video.duration>0){
+    const p=video.currentTime/video.duration;
+    $("pCur").textContent=fmtTime(video.currentTime);
+    $("pDur").textContent=fmtTime(video.duration);
+    $("pSeek").value=Math.round(p*1000);
+    $("pSeekFill").style.width=(p*100)+"%";
+    if(video.buffered.length){
+      const bp=video.buffered.end(video.buffered.length-1)/video.duration;
+      $("pSeekBuf").style.width=(clamp(bp,0,1)*100)+"%";
+    }
+  }
+});
+
+/* ---------- in-player source switcher ---------- */
+function openSourcesModal(){
+  if(!state.current)return toast("Nothing is playing");
+  const m=state.current.movie,curTime=video.currentTime||0;
+  $("srcSubtitle").textContent=m.title+" — switch plugin source";
+  const list=$("srcList");list.innerHTML="";
+  getSources(m).forEach(src=>{
+    const active=state.current.src.id===src.id;
+    const b=document.createElement("button");
+    b.className="w-full text-left p-4 rounded-2xl border "+(active?"bg-sky-500/15 border-sky-400/50":"bg-white/5 hover:bg-white/10 border-white/10");
+    b.innerHTML=`<div class="font-semibold text-sm"><span class="flag-chip mr-1">${src.flag}</span>${esc(src.label)} ${active?'<span class="ml-1 text-[10px] px-1.5 py-0.5 rounded-full bg-sky-500 text-zinc-950">CURRENT</span>':""}</div><div class="text-xs text-zinc-500 mt-1">${esc(src.plugin)} · ${esc(src.lang)} · ${esc(src.profile)}</div>`;
+    b.onclick=()=>{
+      closeModal("sourcesModal");
+      openPlayer(m,src,state.current.isTrailer);
+      video.addEventListener("loadedmetadata",()=>{if(curTime>0&&curTime<video.duration)video.currentTime=curTime},{once:true});
+      toast("Switched source to "+src.plugin);
+    };
+    list.appendChild(b);
+  });
+  openModal("sourcesModal");
+}
+$("pSources").onclick=openSourcesModal;
+
+/* ---------- settings ---------- */
+$("btnSettings").onclick=()=>openModal("settingsModal");
+$("settingRatio").onchange=e=>{state.player.ratio=e.target.value;applyRatio(e.target.value)};
+$("settingSpeed").onchange=e=>{state.player.speed=Number(e.target.value);video.playbackRate=state.player.speed};
+$("settingVolume").oninput=e=>{state.player.volume=Number(e.target.value)/100;$("settingVolText").textContent=e.target.value+"%";video.volume=state.player.volume};
+$("settingAutoHide").onchange=e=>state.player.autoHide=e.target.checked;
+$("settingsDone").onclick=()=>closeModal("settingsModal");
+
+/* ---------- readiness ---------- */
+function renderReadiness(){
+  const list=$("reliabilityList");if(!list)return;list.innerHTML="";
+  PLUGINS.forEach(p=>{
+    const row=document.createElement("div");
+    row.className="p-3 rounded-2xl bg-white/5 border border-white/10";
+    row.innerHTML=`<div class="flex items-center justify-between text-sm font-semibold"><span>${p.flag} ${esc(p.name)}</span><span id="relVal-${p.id}">${p.reliability}%</span></div><input type="range" min="0" max="100" value="${p.reliability}" class="w-full mt-2">`;
+    row.querySelector("input").oninput=e=>{p.reliability=Number(e.target.value);$("relVal-"+p.id).textContent=p.reliability+"%";updateReadinessNumbers()};
+    list.appendChild(row);
+  });
+  updateReadinessNumbers();
+}
+function updateReadinessNumbers(){
+  const inst=PLUGINS.filter(p=>p.installed);
+  const prodFail=inst.reduce((a,p)=>a*(1-clamp(p.reliability/100,0,1)),1);
+  const playOk=inst.length?1-prodFail:0;
+  const dlOk=inst.length?1-inst.reduce((a,p)=>a*(1-Math.pow(clamp(p.reliability/100,0,1),2)),1):0;
+  const o=(playOk*dlOk+playOk)/2;
+  $("overallPct").textContent=pct(o);
+  $("overallBar").style.width=(o*100)+"%";
+  $("overallBar").style.background=o>=.85?"#4ade80":o>=.6?"#fbbf24":"#fb7185";
+  $("overallWord").textContent=o>=.85?"Ship it":o>=.6?"Risky":"Do not ship yet";
+  $("outcomeList").innerHTML=`<div class="text-sm flex justify-between"><span>Playback starts</span><strong>${pct(playOk)}</strong></div><div class="text-sm flex justify-between"><span>Download finishes</span><strong>${pct(dlOk)}</strong></div>`;
+  $("failureList").innerHTML=`<div class="text-sm flex justify-between"><span>Dead-end risk</span><strong>${pct(prodFail)}</strong></div>`;
+  $("gateList").innerHTML=`<div class="check-row"><div class="check-dot bg-emerald-500/25 text-emerald-300">✓</div><div class="text-sm">${inst.length} installed plugins active</div></div>`;
+}
+$("btnAllReliable").onclick=()=>{PLUGINS.forEach(p=>p.reliability=100);renderReadiness()};
+$("btnRealistic").onclick=()=>{PLUGINS.forEach(p=>p.reliability=62);renderReadiness()};
+$("btnBuild").onclick=()=>{$("buildResult").classList.remove("hidden");$("buildResult").innerHTML='<div class="p-4 rounded-2xl bg-emerald-500/10 border border-emerald-400/30 text-sm">Pre-build check complete. Push this folder to GitHub Actions to assemble the APK.</div>'};
+
+/* ---------- trailers ---------- */
+function renderTrailers(){
+  const wrap=$("trailersViewport");wrap.innerHTML="";
+  CATALOG.forEach((m,i)=>{
+    const card=document.createElement("article");card.className="trailer-card snap-start border border-white/10";
+    card.innerHTML=`<img src="${m.poster}" class="w-full h-full object-cover" alt=""><div class="absolute inset-0 bg-gradient-to-t from-black/90 via-transparent to-black/20"></div><div class="absolute top-4 left-4 pill px-2 py-1 rounded-full bg-black/50 border border-white/20">Trailer ${i+1}/${CATALOG.length}</div><button class="feedPlay absolute inset-0 m-auto w-16 h-16 rounded-full bg-black/50 border border-white/30 text-2xl">▶</button><div class="absolute left-4 right-4 bottom-5"><div class="text-xl font-bold">${esc(m.title)}</div><div class="text-xs text-zinc-300 mt-1">${m.year} · ${esc(m.tags.join(" · "))}</div></div>`;
+    card.querySelector(".feedPlay").onclick=()=>{const s=getSources(m)[0];if(s)openPlayer(m,s,true)};
+    wrap.appendChild(card);
+  });
+}
+$("trailerPrev").onclick=()=>$("trailersViewport").scrollBy({top:-480,behavior:"smooth"});
+$("trailerNext").onclick=()=>$("trailersViewport").scrollBy({top:480,behavior:"smooth"});
+
+/* ---------- navigation ---------- */
+function setPage(page){
+  state.page=page;
+  $("homeScreen").classList.toggle("hidden",page!=="home");
+  $("trailersScreen").classList.toggle("hidden",page!=="trailers");
+  $("downloadsScreen").classList.toggle("hidden",page!=="downloads");
+  $("readinessScreen").classList.toggle("hidden",page!=="readiness");
+  ["navHome","navTrailers","navDownloads","navReadiness"].forEach(id=>{
+    const on=id==="nav"+page[0].toUpperCase()+page.slice(1);
+    $(id).className="px-3 py-2 rounded-xl text-sm "+(on?"bg-white/10 text-white":"text-zinc-400 hover:bg-white/10");
+  });
+  ["mnavHome","mnavTrailers","mnavDownloads","mnavReadiness"].forEach(id=>{
+    const on=id==="mnav"+page[0].toUpperCase()+page.slice(1);
+    $(id).className="flex-1 px-2 py-2 rounded-xl text-xs "+(on?"bg-white/10 text-white":"text-zinc-400");
+  });
+  if(page==="trailers")renderTrailers();
+  if(page==="downloads")refreshDownloadsUI();
+  if(page==="readiness")renderReadiness();
+  window.scrollTo({top:0,behavior:"smooth"});
+}
+["Home","Trailers","Downloads","Readiness"].forEach(name=>{
+  $("nav"+name).onclick=()=>setPage(name.toLowerCase());
+  $("mnav"+name).onclick=()=>setPage(name.toLowerCase());
+});
+$("btnHome").onclick=()=>setPage("home");
+$("btnSearch").onclick=()=>{const bar=$("searchBar");bar.classList.toggle("hidden");if(!bar.classList.contains("hidden"))$("searchInput").focus();else{$("searchInput").value="";state.search="";renderRows()}};
+$("searchClose").onclick=()=>{$("searchBar").classList.add("hidden");$("searchInput").value="";state.search="";renderRows()};
+$("searchInput").oninput=e=>{state.search=e.target.value;renderRows()};
+
+syncSavedPlugins().then(()=>{
+  renderHero();renderPlugins();renderRows();renderReadiness();refreshDownloadsUI();
+  setTimeout(()=>{
+    const sp=$("splashScreen");
+    if(sp){sp.classList.add("hide");setTimeout(()=>sp.remove(),600)}
+  },1350);
+});
+});
+</script>
+</body>
+</html>
